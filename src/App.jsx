@@ -6,14 +6,16 @@ import BuildComponent from './Components/BuildComponent.jsx';
 import CompareBuildsComponent from './Components/CompareBuildsComponent.jsx';
 import TablesComponent from './Components/TablesComponent.jsx';
 import RicochetComponent from './Components/RicochetComponent.jsx';
+import OptimizerComponent from './Components/OptimizerComponent.jsx';
 
 /*************************************************************************************/
 
+// The background grows with the content when a section is taller than the window. Width
+// is 100% instead of 100vw so that a vertical scrollbar doesn't cause a horizontal one
 const backgroundStyle = {
-	width: '100vw',
-	height: '100vh',
+	width: '100%',
 	minWidth: '1600px',
-	minHeight: '900px',
+	minHeight: 'max(100vh, 900px)',
 	background: 
 		'repeating-linear-gradient(' +
 			'rgb(0, 0, 0, 0) 0px,' +
@@ -45,6 +47,8 @@ const SwitchedComponent = ({selectedSwitch}) => {
 			return <TablesComponent />
 		case 'RICOCHET CALCULATOR':
 			return <RicochetComponent />
+		case 'PARTS OPTIMIZER':
+			return <OptimizerComponent />
 		default:
 			window.alert('Internal error: invalid selected switch');
 			return <></>

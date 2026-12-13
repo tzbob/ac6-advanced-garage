@@ -41,6 +41,21 @@ const HelpModal = ({closeModal}) => {
 			onto other columns. Unit parts can also be filtered according to their attributes.
 		</p>
 		<ul style={{paddingLeft: '20px', paddingBottom: '10px'}}>
+			<li style={{fontSize: '19px', fontWeight: 'bold'}}>PARTS OPTIMIZER SECTION</li>
+		</ul>
+		<p style={{paddingBottom: '15px'}}>
+			Searches all combinations of head, core, arms, legs, booster and generator for the
+			ones that best match your criteria. Parts can be fixed to restrict the search, and
+			the fixed equipment (units and FCS) is accounted for in weight and EN load. Enabled
+			constraints discard the combinations that don't satisfy them, and the remaining ones
+			are ranked by a score that weighs the selected stats according to the sliders. The
+			results appear below and only show the parts that were searched over and the stats
+			that were constrained or scored, and the SHOW ALL COLUMNS button reveals the other
+			ones. They can be sorted and rearranged like the tables section, and the LINK button
+			copies a link to the corresponding build to the clipboard. Searching everything can
+			take a while, so fix some parts or restrict the leg types to speed it up.
+		</p>
+		<ul style={{paddingLeft: '20px', paddingBottom: '10px'}}>
 			<li style={{fontSize: '19px', fontWeight: 'bold'}}>RICOCHET CALCULATOR SECTION</li>
 		</ul>
 		<p style={{paddingBottom: '15px'}}>
@@ -91,6 +106,8 @@ const MainSwitcher = ({selectedSwitch, setSelectedSwitch}) => {
 			<SwitcherButton name={'COMPARE BUILDS'}
 				selected={selectedSwitch} setter={setSelectedSwitch} />
 			<SwitcherButton name={'TABLES'}
+				selected={selectedSwitch} setter={setSelectedSwitch} />
+			<SwitcherButton name={'PARTS OPTIMIZER'}
 				selected={selectedSwitch} setter={setSelectedSwitch} />
 			<SwitcherButton name={'RICOCHET CALCULATOR'}
 				selected={selectedSwitch} setter={setSelectedSwitch} />
