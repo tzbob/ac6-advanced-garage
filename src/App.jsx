@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useSearchParams } from 'react-router-dom'
+
 import * as glob from './Misc/Globals.js';
 import MainSwitcher from './Components/MainSwitcher.jsx';
 import BuildComponent from './Components/BuildComponent.jsx';
@@ -58,7 +60,11 @@ const SwitchedComponent = ({selectedSwitch}) => {
 const gameVersion = '1.9.0';
 
 function App() {
-	const [selectedSwitch, setSelectedSwitch] = useState('BUILD');
+	const [searchParams] = useSearchParams();
+	// Optimizer links open the optimizer section
+	const [selectedSwitch, setSelectedSwitch] = useState(
+		() => searchParams.get('optimizer') ? 'PARTS OPTIMIZER' : 'BUILD'
+	);
 
 	return (
 		<div style={backgroundStyle}>
