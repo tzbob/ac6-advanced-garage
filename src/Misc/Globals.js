@@ -436,11 +436,8 @@ export function mean(list) {
 	return total(list) / list.length
 }
 
-// returns slope and intercept of a line passing through points [x1, y1] and [x2, y2]
-function lineParameters([[x1, y1], [x2, y2]]) {
-	return [(y1 - y2) / (x1 - x2), (x2*y1 - x1*y2) / (x2 - x1)];
-}
-
+// Linear interpolation between breakpoints, constant outside of them. This is called
+// many times per combination by the parts optimizer, so it avoids allocations
 export function piecewiseLinear(x, breakpoints) {
 	const lastPos = breakpoints.length - 1;
 
@@ -450,16 +447,18 @@ export function piecewiseLinear(x, breakpoints) {
 		return breakpoints[lastPos][1];
 	}
 
-	let result = null;
 	for (let i = 1; i < lastPos + 1; i++) {
 		if (x < breakpoints[i][0]) {
-			const [m, q] = lineParameters(breakpoints.slice(i - 1, i + 1))
-			result = m * x + q
-			break;
+			// slope and intercept of the line through breakpoints i - 1 and i
+			const x1 = breakpoints[i - 1][0], y1 = breakpoints[i - 1][1];
+			const x2 = breakpoints[i][0], y2 = breakpoints[i][1];
+			const m = (y1 - y2) / (x1 - x2);
+			const q = (x2*y1 - x1*y2) / (x2 - x1);
+			return m * x + q;
 		}
 	}
 
-	return result;
+	return null;
 }
 
 export function partitionList(list, subLength) {
