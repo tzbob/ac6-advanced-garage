@@ -1,4 +1,8 @@
 import * as glob from '../Misc/Globals.js';
+import {
+	headList, coreList, armsList, legsList, boosterList, generatorList, fcsList, unitLists,
+	legTypeList, constraintSpecs, scoreStats, maxScoreWeight, getDefaultOptimizerInputs
+} from '../Misc/Optimizer.js';
 
 /***************************************************************************************/
 
@@ -193,4 +197,139 @@ export function copyBuildLink(parts) {
 	const url = window.location.origin + window.location.pathname + '?build=' + idString;
 	const promise = navigator.clipboard.writeText(url);
 	promise.then(() => glob.notify('Link copied to clipboard'));
+}
+
+/***************************************************************************************/
+
+// Optimizer links store the optimizer inputs in the 'optimizer' query parameter, e.g.
+// v1_p-x-x-148-x-x-x_lt-1111_wl-1_eq-231-231-231-231-209_c-TotalWeight-75000_w-EffectiveAPAvg-1
+// Sections are separated by '_' and each one is a key followed by '-' separated values:
+// * v1: format version
+// * p: head, core, arms, legs, booster and generator ids ('x' means ANY)
+// * lt: 1/0 for each leg type (bipedal, reverse-joint, tetrapod, tank)
+// * wl: 1/0 for staying within the load limits
+// * eq: right arm, left arm, right back, left back and FCS ids
+// * c: enabled constraints as stat-value pairs (the other ones are disabled)
+// * w: non-zero score weights as stat-value pairs (the other ones are zero)
+// Missing sections take default values.
+
+const optimizerLinkVersion = 'v1';
+const optimizerPartLists = {head: headList, core: coreList, arms: armsList, legs: legsList,
+	booster: boosterList, generator: generatorList};
+const optimizerEquipmentLists = {...unitLists, fcs: fcsList};
+
+function toOptimizerQuery(inputs) {
+	const sections = [
+		[optimizerLinkVersion],
+		['p', ...Object.keys(optimizerPartLists).map(
+			slot => inputs.parts[slot] === null ? 'x' : inputs.parts[slot]
+		)],
+		['lt', legTypeList.map(type => inputs.legTypes[type] ? 1 : 0).join('')],
+		['wl', inputs.withinLimits ? 1 : 0],
+		['eq', ...Object.keys(optimizerEquipmentLists).map(slot => inputs.equipment[slot])],
+		['c', ...constraintSpecs
+			.filter(spec => inputs.constraints[spec.stat].enabled)
+			.flatMap(spec => [spec.stat, inputs.constraints[spec.stat].value])],
+		['w', ...scoreStats
+			.filter(stat => inputs.weights[stat] > 0)
+			.flatMap(stat => [stat, inputs.weights[stat]])]
+	];
+	return sections.map(section => section.join('-')).join('_');
+}
+
+export function optimizerLinkUrl(inputs) {
+	return window.location.origin + window.location.pathname + '?optimizer=' + 
+		toOptimizerQuery(inputs);
+}
+
+export function copyOptimizerLink(inputs) {
+	const promise = navigator.clipboard.writeText(optimizerLinkUrl(inputs));
+	promise.then(() => glob.notify('Link copied to clipboard'));
+}
+
+function parseNonNegative(str) {
+	const val = Number(str);
+	if(str === '' || !Number.isFinite(val) || val < 0)
+		throw new Error('invalid value \'' + str + '\'');
+	return val;
+}
+
+function parseIds(values, lists, allowAny) {
+	const slots = Object.keys(lists);
+	if(values.length !== slots.length)
+		throw new Error('expected ' + slots.length + ' part ids, got ' + values.length);
+	return Object.fromEntries(slots.map((slot, pos) => {
+		if(allowAny && values[pos] === 'x')
+			return [slot, null];
+		const id = Number(values[pos]);
+		if(!lists[slot].some(part => part['ID'] === id))
+			throw new Error('\'' + values[pos] + '\' is not a valid part id for slot \'' +
+				slot + '\'');
+		return [slot, id];
+	}));
+}
+
+function parseStatPairs(values, allowedStats) {
+	if(values.length % 2 !== 0)
+		throw new Error('stats and values are not paired');
+	const res = {};
+	for(let pos = 0; pos < values.length; pos += 2) {
+		if(!allowedStats.includes(values[pos]))
+			throw new Error('unknown stat \'' + values[pos] + '\'');
+		res[values[pos]] = parseNonNegative(values[pos + 1]);
+	}
+	return res;
+}
+
+function parseOptimizer(query) {
+	const [version, ...sections] = query.split('_');
+	if(version !== optimizerLinkVersion)
+		throw new Error('unsupported link version \'' + version + '\'');
+
+	const inputs = getDefaultOptimizerInputs();
+	for(const section of sections) {
+		const [key, ...values] = section.split('-');
+		if(key === 'p')
+			inputs.parts = parseIds(values, optimizerPartLists, true);
+		else if(key === 'eq')
+			inputs.equipment = parseIds(values, optimizerEquipmentLists, false);
+		else if(key === 'lt') {
+			if(values.length !== 1 || !/^[01]{4}$/.test(values[0]))
+				throw new Error('invalid leg types \'' + values.join('-') + '\'');
+			inputs.legTypes = Object.fromEntries(
+				legTypeList.map((type, pos) => [type, values[0][pos] === '1'])
+			);
+		} else if(key === 'wl') {
+			if(values.length !== 1 || !['0', '1'].includes(values[0]))
+				throw new Error('invalid limits flag \'' + values.join('-') + '\'');
+			inputs.withinLimits = values[0] === '1';
+		} else if(key === 'c') {
+			const constraints = parseStatPairs(values, constraintSpecs.map(spec => spec.stat));
+			for(const spec of constraintSpecs)
+				inputs.constraints[spec.stat].enabled = spec.stat in constraints;
+			for(const [stat, value] of Object.entries(constraints))
+				inputs.constraints[stat].value = value;
+		} else if(key === 'w') {
+			const weights = parseStatPairs(values, scoreStats);
+			for(const stat of scoreStats) {
+				const weight = weights[stat] ?? 0;
+				// Must be a value the sliders can take
+				if(weight > maxScoreWeight || weight * 2 !== Math.round(weight * 2))
+					throw new Error('invalid weight ' + weight + ' for \'' + stat + '\'');
+				inputs.weights[stat] = weight;
+			}
+		} else
+			throw new Error('unknown section \'' + key + '\'');
+	}
+	return inputs;
+}
+
+export function parseOptimizerQuery(query) {
+	try {
+		return parseOptimizer(query);
+	} catch(err) {
+		window.alert('The provided optimizer link is invalid: ' + err.message + 
+			'. The default optimizer settings will be loaded instead.');
+		return getDefaultOptimizerInputs();
+	}
 }

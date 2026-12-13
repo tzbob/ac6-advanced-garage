@@ -53,7 +53,9 @@ const HelpModal = ({closeModal}) => {
 			that were constrained or scored, and the SHOW ALL COLUMNS button reveals the other
 			ones. They can be sorted and rearranged like the tables section, and the LINK button
 			copies a link to the corresponding build to the clipboard. Searching everything can
-			take a while, so fix some parts or restrict the leg types to speed it up.
+			take a while, so fix some parts or restrict the leg types to speed it up. The
+			CREATE OPTIMIZER LINK button copies a link to the current optimizer settings, which
+			can be opened in the address bar or loaded with the OPTIMIZER LINK field.
 		</p>
 		<ul style={{paddingLeft: '20px', paddingBottom: '10px'}}>
 			<li style={{fontSize: '19px', fontWeight: 'bold'}}>RICOCHET CALCULATOR SECTION</li>
