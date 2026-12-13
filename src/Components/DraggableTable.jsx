@@ -1,14 +1,10 @@
-import {useState, useContext} from 'react';
+import {useState} from 'react';
 
 import * as glob from '../Misc/Globals.js';
 
-import {TablesStateContext, TablesStateDispatchContext} from 
-	'../Contexts/TablesStateContext.jsx'
-
 /*****************************************************************************/
 
-function getCellStyle(pos, wide, tall, thick, bottomBorder) {
-	const width = wide ? '250px' : '150px';
+function getCellStyle(pos, width, tall, thick, bottomBorder) {
 	const borderW = thick ? '5px' : '2px';
 	const style = {
 		display: 'inline-block',
@@ -63,7 +59,7 @@ function getShowShiftSymbols(shiftInfo, pos) {
 		return [false, false];
 }
 
-const ColumnHeader = ({name, pos, sortOrder, previewShiftInfo, changeOrdering, dragHandler, changeSorting}) => {
+const ColumnHeader = ({name, label, width, pos, sortOrder, previewShiftInfo, changeOrdering, dragHandler, changeSorting}) => {
 
 	const [isBeingDragged, setIsBeingDragged] = useState(false);
 
@@ -126,7 +122,7 @@ const ColumnHeader = ({name, pos, sortOrder, previewShiftInfo, changeOrdering, d
 			previewShiftInfo.range[0]
 	}
 
-	const cellBaseStyle = getCellStyle(pos, name === 'Name', true, 
+	const cellBaseStyle = getCellStyle(pos, width, true, 
 		pos === rangeEndpoint, false);
 	const color = getHeaderColor(previewShiftInfo.range, rangeEndpoint, pos);
 
@@ -166,11 +162,12 @@ const ColumnHeader = ({name, pos, sortOrder, previewShiftInfo, changeOrdering, d
 						<></>
 				}
 				<div 
-					style={{height: '100%', width: '70%', display: 'flex', alignItems:'center',
+					style={{height: '100%', width: 'calc(100% - 40px)', display: 'flex', 
+						alignItems:'center',
 						justifyContent: 'center', boxSizing: 'border-box', margin: '0px auto', 
 						padding: '5px 0px', whiteSpace: 'normal', pointerEvents: 'none'}}
 				>
-					{glob.toDisplayString(name)}
+					{label}
 				</div>
 				{
 					showRightShift ? 
@@ -192,7 +189,8 @@ const ColumnHeader = ({name, pos, sortOrder, previewShiftInfo, changeOrdering, d
 								}
 							alt={sortOrder ? 'ascending order' : 'descending order'}
 							style={{width: '20px', filter: 'invert(1)', position: 'absolute',
-								top: '23px', left: '85%', pointerEvents: 'none'}} 
+								top: '50%', right: '2px', transform: 'translateY(-50%)',
+								pointerEvents: 'none'}} 
 						/> :
 						<></>
 				}
@@ -217,13 +215,13 @@ function stickyRowBackground(pos) {
 		return glob.paletteColor(2);
 }
 
-const TableCell = ({content, rowPos, colPos, colName, rangeEndpoint, bottomBorder}) => {
+const TableCell = ({content, width, rowPos, colPos, colName, rangeEndpoint, bottomBorder}) => {
 	const color = colPos === 0 ? stickyRowBackground(rowPos) : glob.tableRowBackground(rowPos);
 	return(
 		<div 
 			style={
 				{
-					...getCellStyle(colPos, colName === 'Name', false, 
+					...getCellStyle(colPos, width, false, 
 						colPos === rangeEndpoint, bottomBorder),
 					backgroundColor: color
 				}
@@ -235,36 +233,32 @@ const TableCell = ({content, rowPos, colPos, colName, rangeEndpoint, bottomBorde
 	)
 }
 
-const DraggableTable = ({data}) => {
-
-	const state = useContext(TablesStateContext);
-	const stateDispatch = useContext(TablesStateDispatchContext);
-
-	const selectedClass = state.selectedClass;
-	const columnOrder = state.columnOrder[selectedClass];
-	const sorting = state.sorting[selectedClass];
+// Table with sortable columns that can be reordered by drag and drop. The first column is
+// sticky and can't be moved. Sorting and column order are owned by the caller:
+// * columnOrder: list of column keys
+// * sorting: {key, ascend}
+// * changeSorting(key): called when a column header is clicked
+// * changeOrdering(newColumnOrder): called when a column is dropped somewhere else
+// * toCellContent(row, key): what to display in a cell
+// * toHeaderLabel(key): what to display in a column header
+// * sortingFunction(key, ascend, a, b): comparison function for rows
+// * getColumnWidth(key): width of a column in pixels
+const DraggableTable = ({data, columnOrder, sorting, changeSorting, changeOrdering: 
+	changeColumnOrder, toCellContent = (row, key) => toCellDisplay(row[key]),
+	toHeaderLabel = glob.toDisplayString, sortingFunction = glob.partSortingFunction,
+	getColumnWidth = key => key === 'Name' ? 250 : 150}) => {
 
 	const [previewShiftInfo, setPreviewShiftInfo] = useState({range: null, posDirection: true});
 
-	let sortedData = data;
-	sortedData.sort(
-		(a, b) => glob.partSortingFunction(sorting.key, sorting.ascend, a, b)
+	const sortedData = [...data].sort(
+		(a, b) => sortingFunction(sorting.key, sorting.ascend, a, b)
 	);
-
-	const changeSorting = key => {
-		const newAscend = key === sorting.key ? !sorting.ascend : true;
-		stateDispatch({
-			target: 'sorting',
-			partClass: selectedClass,
-			value: {key: key, ascend: newAscend}
-		})
-	}
 
 	const changeOrdering = (srcPos, dstPos) => {
 		const newOrder = [...columnOrder];
 		const [movedColumn] = newOrder.splice(srcPos, 1);
 		newOrder.splice(dstPos, 0, movedColumn);
-		stateDispatch({target: 'columnOrder', partClass: selectedClass, value: newOrder});
+		changeColumnOrder(newOrder);
 	};
 
 	const dragHandler = (newInfo, callerPos=null) => setPreviewShiftInfo(
@@ -293,6 +287,8 @@ const DraggableTable = ({data}) => {
 				columnOrder.map(
 					(name, pos) => <ColumnHeader
 						name={name}
+						label={toHeaderLabel(name)}
+						width={getColumnWidth(name) + 'px'}
 						pos={pos}
 						sortOrder={sorting.key === name ? sorting.ascend : null}
 						previewShiftInfo={previewShiftInfo}
@@ -313,7 +309,8 @@ const DraggableTable = ({data}) => {
 						{
 							columnOrder.map(
 								(name, colPos) => <TableCell
-									content={toCellDisplay(row[name], name)}
+									content={toCellContent(row, name)}
+									width={getColumnWidth(name) + 'px'}
 									rowPos={rowPos}
 									colPos={colPos}
 									colName={name}
